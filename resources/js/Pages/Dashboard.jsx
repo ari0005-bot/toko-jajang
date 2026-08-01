@@ -175,27 +175,37 @@ export default function Dashboard({ stats, chartData, lowStockProducts, topSelli
                                     <p className="text-xs text-slate-400 mt-1">Semua produk masih memiliki stok yang cukup.</p>
                                 </div>
                             ) : (
-                                <div className="space-y-3">
-                                    {lowStock.map(product => (
-                                        <div key={product.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors">
-                                            <div className="h-12 w-12 rounded-xl bg-slate-100 shrink-0 flex items-center justify-center overflow-hidden border border-slate-200">
-                                                {product.image ? (
-                                                    <img src={`/storage/${product.image}`} alt={product.name} className="h-full w-full object-cover" />
-                                                ) : (
-                                                    <svg className="h-6 w-6 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                                                )}
+                                <div className="space-y-4">
+                                    {lowStock.map((branchGroup) => (
+                                        <div key={branchGroup.branch_id} className="space-y-2">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <div className="h-6 w-1 bg-indigo-500 rounded-full"></div>
+                                                <span className="text-xs font-bold text-slate-700">
+                                                    {branchGroup.branch_name}
+                                                </span>
                                             </div>
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-bold text-slate-800 truncate">{product.name}</p>
-                                                <p className="text-xs font-semibold text-indigo-600">{formatRupiah(product.price)}</p>
-                                            </div>
-                                            <span className={`px-2.5 py-1 rounded-lg text-xs font-black shrink-0 ${
-                                                product.stock <= 3
-                                                    ? 'bg-rose-100 text-rose-700'
-                                                    : 'bg-amber-100 text-amber-700'
-                                            }`}>
-                                                {product.stock} {product.unit}
-                                            </span>
+                                            {branchGroup.products.map(product => (
+                                                <div key={product.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors ml-2">
+                                                    <div className="h-12 w-12 rounded-xl bg-slate-100 shrink-0 flex items-center justify-center overflow-hidden border border-slate-200">
+                                                        {product.image ? (
+                                                            <img src={`/storage/${product.image}`} alt={product.name} className="h-full w-full object-cover" />
+                                                        ) : (
+                                                            <svg className="h-6 w-6 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex-1 min-w-0">
+                                                        <p className="text-sm font-bold text-slate-800 truncate">{product.name}</p>
+                                                        <p className="text-xs font-semibold text-indigo-600">{formatRupiah(product.price)}</p>
+                                                    </div>
+                                                    <span className={`px-2.5 py-1 rounded-lg text-xs font-black shrink-0 ${
+                                                        product.stock <= 3
+                                                            ? 'bg-rose-100 text-rose-700'
+                                                            : 'bg-amber-100 text-amber-700'
+                                                    }`}>
+                                                        {product.stock} {product.unit}
+                                                    </span>
+                                                </div>
+                                            ))}
                                         </div>
                                     ))}
                                     <Link

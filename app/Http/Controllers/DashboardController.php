@@ -68,15 +68,25 @@ class DashboardController extends Controller
             ];
         }
 
-        // 3. Produk dengan Stok Menipis (stok <= 10)
-        $lowStockProducts = Product::where('is_active', true)
+        // 3. Produk dengan Stok Menipis (stok <= 10) - Grouped by branch
+        $lowStockProductsQuery = Product::where('is_active', true)
             ->where('stock', '<=', 10)
             ->when(!empty($branchFilter), function ($q) use ($branchFilter) {
                 $q->where($branchFilter);
             })
+            ->with('branch:id,name')
             ->orderBy('stock', 'ASC')
-            ->limit(5)
-            ->get(['id', 'name', 'stock', 'unit', 'image', 'price']);
+            ->limit(20);
+
+        $lowStockProducts = $lowStockProductsQuery->get(['id', 'name', 'stock', 'unit', 'image', 'price', 'branch_id'])
+            ->groupBy('branch_id')
+            ->map(function ($products, $branchId) {
+                return [
+                    'branch_id' => $branchId,
+                    'branch_name' => $products->first()->branch?->name ?? 'Tanpa Cabang',
+                    'products' => $products->toArray(),
+                ];
+            })->values();
 
         // 4. Produk Terlaris (Top 5)
         $topSellingProducts = TransactionItem::select('product_id', 'product_name', DB::raw('SUM(qty) as total_sold'), DB::raw('SUM(subtotal) as total_revenue'))

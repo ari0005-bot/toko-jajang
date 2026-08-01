@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MonthlyRecapController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ShiftController;
@@ -60,6 +61,12 @@ Route::middleware('auth')->group(function () {
         Route::resource('branches', BranchController::class)->except(['show', 'create', 'edit']);
         Route::post('branches', [BranchController::class, 'store'])->name('branches.store');
         Route::put('branches/{branch}', [BranchController::class, 'update'])->name('branches.update');
+
+        // Monthly Recap (Rekap Bulanan)
+        Route::get('monthly-recaps', [MonthlyRecapController::class, 'index'])->name('monthly-recaps.index');
+        Route::get('monthly-recaps/create', [MonthlyRecapController::class, 'create'])->name('monthly-recaps.create');
+        Route::post('monthly-recaps', [MonthlyRecapController::class, 'store'])->name('monthly-recaps.store');
+        Route::get('monthly-recaps/{monthlyRecap}', [MonthlyRecapController::class, 'show'])->name('monthly-recaps.show');
     });
 
     // ==========================================

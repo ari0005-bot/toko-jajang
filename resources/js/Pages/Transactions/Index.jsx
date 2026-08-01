@@ -28,18 +28,21 @@ export default function Index({ transactions, chartData, summary, filters }) {
 
         const csvRows = [];
         // Header
-        csvRows.push(['No Invoice', 'Kasir', 'Total (Rp)', 'Dibayar (Rp)', 'Kembalian (Rp)', 'Tanggal']);
+        csvRows.push(['No Invoice', 'Cabang', 'Kasir', 'Total (Rp)', 'Dibayar (Rp)', 'Kembalian (Rp)', 'Tanggal']);
 
-        // Looping data
-        transactions.data.forEach(trx => {
-            csvRows.push([
-                trx.invoice_number,
-                trx.user?.name || '-',
-                trx.total,
-                trx.paid,
-                trx.change,
-                new Date(trx.created_at).toLocaleString('id-ID')
-            ]);
+        // Looping data from all branches
+        transactions.data.forEach(branchGroup => {
+            branchGroup.transactions.forEach(trx => {
+                csvRows.push([
+                    trx.invoice_number,
+                    branchGroup.branch_name,
+                    trx.user?.name || '-',
+                    trx.total,
+                    trx.paid,
+                    trx.change,
+                    new Date(trx.created_at).toLocaleString('id-ID')
+                ]);
+            });
         });
 
         // Menggabungkan jadi string CSV
@@ -159,41 +162,52 @@ export default function Index({ transactions, chartData, summary, filters }) {
                     </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[600px]">
-                        <thead>
-                            <tr className="bg-slate-50 text-slate-500 uppercase text-xs tracking-wider">
-                                <th className="p-4 rounded-tl-xl font-bold">No. Invoice</th>
-                                <th className="p-4 font-bold">Tanggal & Waktu</th>
-                                <th className="p-4 font-bold">Kasir Pelaksana</th>
-                                <th className="p-4 font-bold">Total Nilai</th>
-                                <th className="p-4 rounded-tr-xl font-bold text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
-                            {transactions.data.length > 0 ? (
-                                transactions.data.map((trx) => (
-                                    <tr key={trx.id} className="hover:bg-slate-50/80 transition-colors">
-                                        <td className="p-4 font-mono font-bold text-blue-600">#{trx.invoice_number}</td>
-                                        <td className="p-4 text-slate-500">{new Date(trx.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' })}</td>
-                                        <td className="p-4 font-medium text-slate-800">{trx.user?.name || 'Sistem'}</td>
-                                        <td className="p-4 font-bold text-slate-900">{formatRupiah(trx.total)}</td>
-                                        <td className="p-4 text-right">
-                                            <Link href={route('transactions.show', trx.id)} className="inline-block bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg font-medium text-xs transition-colors shadow-sm">
-                                                Lihat Struk
-                                            </Link>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan="5" className="p-8 text-center text-slate-400">
-                                        Tidak ada data transaksi yang sesuai dengan kriteria pencarian.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
+                <div className="space-y-6">
+                    {transactions.data.length > 0 ? (
+                        transactions.data.map((branchGroup) => (
+                            <div key={branchGroup.branch_id} className="border border-slate-200 rounded-2xl overflow-hidden">
+                                <div className="bg-slate-50 px-6 py-4 border-b border-slate-200">
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-8 w-1 bg-indigo-500 rounded-full"></div>
+                                        <h4 className="font-bold text-slate-800">{branchGroup.branch_name}</h4>
+                                        <span className="text-xs text-slate-500">({branchGroup.transactions.length} transaksi)</span>
+                                    </div>
+                                </div>
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left border-collapse min-w-[600px]">
+                                        <thead>
+                                            <tr className="bg-slate-50 text-slate-500 uppercase text-xs tracking-wider">
+                                                <th className="p-4 rounded-tl-xl font-bold">No. Invoice</th>
+                                                <th className="p-4 font-bold">Tanggal & Waktu</th>
+                                                <th className="p-4 font-bold">Kasir Pelaksana</th>
+                                                <th className="p-4 font-bold">Total Nilai</th>
+                                                <th className="p-4 rounded-tr-xl font-bold text-right">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                                            {branchGroup.transactions.map((trx) => (
+                                                <tr key={trx.id} className="hover:bg-slate-50/80 transition-colors">
+                                                    <td className="p-4 font-mono font-bold text-blue-600">#{trx.invoice_number}</td>
+                                                    <td className="p-4 text-slate-500">{new Date(trx.created_at).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' })}</td>
+                                                    <td className="p-4 font-medium text-slate-800">{trx.user?.name || 'Sistem'}</td>
+                                                    <td className="p-4 font-bold text-slate-900">{formatRupiah(trx.total)}</td>
+                                                    <td className="p-4 text-right">
+                                                        <Link href={route('transactions.show', trx.id)} className="inline-block bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg font-medium text-xs transition-colors shadow-sm">
+                                                            Lihat Struk
+                                                        </Link>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="p-8 text-center text-slate-400">
+                            Tidak ada data transaksi yang sesuai dengan kriteria pencarian.
+                        </div>
+                    )}
                 </div>
 
                 {/* Bagian Paginasi Halaman */}

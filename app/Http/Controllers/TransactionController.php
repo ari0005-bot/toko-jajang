@@ -140,28 +140,40 @@ class TransactionController extends Controller
         $user = $request->user();
         $search = $request->input('search');
 
-        // Filter by branch for cashiers
-        $branchFilter = $user->role === 'kasir' && $user->branch_id ? ['branch_id' => $user->branch_id] : [];
+        // Filter by branch for cashiers only
+        $branchFilter = $user->role === 'kasir' && $user->branch_id ? $user->branch_id : null;
 
         $transactions = Transaction::query()
-            ->with(['user:id,name', 'shift:id'])
+            ->with(['user:id,name', 'shift:id', 'branch:id,name'])
             ->when($search, function ($query, $search) {
                 $query->where('invoice_number', 'like', "%{$search}%");
             })
-            ->when(!empty($branchFilter), function ($q) use ($branchFilter) {
-                $q->where($branchFilter);
+            ->when($branchFilter, function ($q) use ($branchFilter) {
+                $q->where('branch_id', $branchFilter);
             })
             ->orderByDesc('created_at')
-            ->paginate(15)
+            ->paginate(50)
             ->withQueryString();
+
+        // Group transactions by branch for display
+        $transactionsByBranch = $transactions->getCollection()->groupBy('branch_id')->map(function ($branchTransactions, $branchId) {
+            return [
+                'branch_id' => $branchId,
+                'branch_name' => $branchTransactions->first()->branch?->name ?? 'Tanpa Cabang',
+                'transactions' => $branchTransactions->toArray(),
+            ];
+        })->values();
+
+        // Update the collection with grouped data
+        $transactions->setCollection(collect($transactionsByBranch));
 
         $chartData = Transaction::select(
                 DB::raw('DATE(created_at) as date'),
                 DB::raw('SUM(total) as revenue'),
                 DB::raw('COUNT(id) as total_sales')
             )
-            ->when(!empty($branchFilter), function ($q) use ($branchFilter) {
-                $q->where($branchFilter);
+            ->when($branchFilter, function ($q) use ($branchFilter) {
+                $q->where('branch_id', $branchFilter);
             })
             ->groupBy('date')
             ->orderBy('date', 'ASC')
@@ -169,16 +181,16 @@ class TransactionController extends Controller
             ->get();
 
         $summary = [
-            'total_revenue' => Transaction::when(!empty($branchFilter), function ($q) use ($branchFilter) {
-                $q->where($branchFilter);
+            'total_revenue' => Transaction::when($branchFilter, function ($q) use ($branchFilter) {
+                $q->where('branch_id', $branchFilter);
             })->sum('total'),
             'today_revenue' => Transaction::whereDate('created_at', today())
-                ->when(!empty($branchFilter), function ($q) use ($branchFilter) {
-                    $q->where($branchFilter);
+                ->when($branchFilter, function ($q) use ($branchFilter) {
+                    $q->where('branch_id', $branchFilter);
                 })
                 ->sum('total'),
-            'total_count'   => Transaction::when(!empty($branchFilter), function ($q) use ($branchFilter) {
-                $q->where($branchFilter);
+            'total_count'   => Transaction::when($branchFilter, function ($q) use ($branchFilter) {
+                $q->where('branch_id', $branchFilter);
             })->count(),
         ];
 

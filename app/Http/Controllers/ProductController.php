@@ -24,7 +24,7 @@ class ProductController extends Controller
         $branchFilter = $user->role === 'kasir' && $user->branch_id ? ['branch_id' => $user->branch_id] : [];
 
         $products = Product::query()
-            ->with('category:id,name')
+            ->with(['category:id,name', 'branch:id,name'])
             ->when($search, function ($query, $search) {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('barcode', 'like', "%{$search}%");
@@ -35,6 +35,20 @@ class ProductController extends Controller
             ->orderBy('name')
             ->paginate(15)
             ->withQueryString();
+
+        // Group products by branch for admin display
+        if ($user->role === 'admin') {
+            $productsByBranch = $products->getCollection()->groupBy('branch_id')->map(function ($branchProducts, $branchId) {
+                return [
+                    'branch_id' => $branchId,
+                    'branch_name' => $branchProducts->first()->branch?->name ?? 'Tanpa Cabang',
+                    'products' => $branchProducts->toArray(),
+                ];
+            })->values();
+
+            // Update the collection with grouped data
+            $products->setCollection(collect($productsByBranch));
+        }
 
         return Inertia::render('Products/Index', [
             'products' => $products,

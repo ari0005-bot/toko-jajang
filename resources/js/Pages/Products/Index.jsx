@@ -1,9 +1,11 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import ConfirmModal from '@/Components/ConfirmModal';
 
 export default function Index({ products, filters }) {
+    const { auth } = usePage().props;
+    const user = auth.user;
     const [search, setSearch] = useState(filters.search || '');
     const [deleteTarget, setDeleteTarget] = useState(null); // { id, name }
 
@@ -26,7 +28,20 @@ export default function Index({ products, filters }) {
         new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
 
     // Hitung produk stok menipis
-    const lowStockCount = products.data.filter(p => p.stock <= 5).length;
+    let lowStockCount = 0;
+    let totalProducts = 0;
+
+    if (user.role === 'admin' && products.data.length > 0) {
+        products.data.forEach(branchGroup => {
+            branchGroup.products.forEach(p => {
+                totalProducts++;
+                if (p.stock <= 5) lowStockCount++;
+            });
+        });
+    } else {
+        lowStockCount = products.data.filter(p => p.stock <= 5).length;
+        totalProducts = products.total;
+    }
 
     return (
         <AuthenticatedLayout header={<h2 className="font-semibold text-xl text-slate-800 leading-tight">Kelola Produk</h2>}>
@@ -60,7 +75,7 @@ export default function Index({ products, filters }) {
                     <div>
                         <h3 className="text-lg font-bold text-slate-800">Daftar Item Kasir</h3>
                         <p className="text-sm text-slate-500 mt-0.5">
-                            {products.total} produk terdaftar
+                            {totalProducts} produk terdaftar
                             {lowStockCount > 0 && <span className="ml-2 text-amber-600 font-semibold">• {lowStockCount} stok menipis</span>}
                         </p>
                     </div>
@@ -89,100 +104,208 @@ export default function Index({ products, filters }) {
                     </div>
                 </div>
 
-                {/* Tabel Data */}
-                <div className="overflow-x-auto rounded-2xl border border-slate-100">
-                    <table className="w-full text-left border-collapse min-w-[640px]">
-                        <thead>
-                            <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-                                <th className="px-4 py-3.5 rounded-tl-2xl font-semibold">Nama Produk & Harga</th>
-                                <th className="px-4 py-3.5 font-semibold">Kategori</th>
-                                <th className="px-4 py-3.5 font-semibold">Stok</th>
-                                <th className="px-4 py-3.5 font-semibold">Status</th>
-                                <th className="px-4 py-3.5 rounded-tr-2xl font-semibold text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-50 text-sm">
-                            {products.data.length > 0 ? (
-                                products.data.map((product) => (
-                                    <tr key={product.id} className="hover:bg-slate-50/80 transition-colors group">
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-11 w-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                                                    {product.image ? (
-                                                        <img src={`/storage/${product.image}`} alt={product.name} className="h-full w-full object-cover" />
-                                                    ) : (
-                                                        <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                {/* Tabel Data - Grouped by branch for admin */}
+                {user.role === 'admin' ? (
+                    <div className="space-y-6">
+                        {products.data.length > 0 ? (
+                            products.data.map((branchGroup) => (
+                                <div key={branchGroup.branch_id} className="border border-slate-200 rounded-2xl overflow-hidden">
+                                    <div className="bg-slate-50 px-6 py-4 border-b border-slate-200">
+                                        <div className="flex items-center gap-3">
+                                            <div className="h-8 w-1 bg-indigo-500 rounded-full"></div>
+                                            <h4 className="font-bold text-slate-800">{branchGroup.branch_name}</h4>
+                                            <span className="text-xs text-slate-500">({branchGroup.products.length} produk)</span>
+                                        </div>
+                                    </div>
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-left border-collapse min-w-[640px]">
+                                            <thead>
+                                                <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                                    <th className="px-4 py-3.5 rounded-tl-2xl font-semibold">Nama Produk & Harga</th>
+                                                    <th className="px-4 py-3.5 font-semibold">Kategori</th>
+                                                    <th className="px-4 py-3.5 font-semibold">Stok</th>
+                                                    <th className="px-4 py-3.5 font-semibold">Status</th>
+                                                    <th className="px-4 py-3.5 rounded-tr-2xl font-semibold text-right">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-50 text-sm">
+                                                {branchGroup.products.map((product) => (
+                                                    <tr key={product.id} className="hover:bg-slate-50/80 transition-colors group">
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-3">
+                                                                <div className="h-11 w-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                                                    {product.image ? (
+                                                                        <img src={`/storage/${product.image}`} alt={product.name} className="h-full w-full object-cover" />
+                                                                    ) : (
+                                                                        <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                                                    )}
+                                                                </div>
+                                                                <div>
+                                                                    <div className="font-bold text-slate-800">{product.name}</div>
+                                                                    <div className="text-xs text-slate-400 font-mono mt-0.5">{product.barcode || 'Tanpa Barcode'}</div>
+                                                                    <div className="text-sm font-bold text-indigo-600 mt-1">{formatRupiah(product.price)}</div>
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full text-xs font-semibold">
+                                                                {product.category?.name || 'Umum'}
+                                                            </span>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                                                                    product.stock <= 0
+                                                                        ? 'bg-rose-100 text-rose-700'
+                                                                        : product.stock <= 5
+                                                                        ? 'bg-amber-100 text-amber-700'
+                                                                        : 'bg-emerald-50 text-emerald-600'
+                                                                }`}>
+                                                                    {product.stock} {product.unit}
+                                                                </span>
+                                                                {product.stock <= 5 && product.stock > 0 && (
+                                                                    <span className="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded-md font-bold">MENIPIS</span>
+                                                                )}
+                                                                {product.stock <= 0 && (
+                                                                    <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-md font-bold">HABIS</span>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3">
+                                                            <div className="flex items-center gap-2">
+                                                                <span className={`h-2 w-2 rounded-full ${product.is_active ? 'bg-emerald-500' : 'bg-rose-400'}`}></span>
+                                                                <span className="text-xs text-slate-600 font-medium">{product.is_active ? 'Aktif' : 'Nonaktif'}</span>
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-4 py-3 text-right">
+                                                            <div className="flex items-center justify-end gap-2">
+                                                                <Link
+                                                                    href={route('products.edit', product.id)}
+                                                                    className="px-3 py-1.5 text-xs font-bold text-indigo-600 hover:text-white bg-indigo-50 hover:bg-indigo-600 rounded-lg transition-all"
+                                                                >
+                                                                    Edit
+                                                                </Link>
+                                                                <button
+                                                                    onClick={() => confirmDelete(product)}
+                                                                    className="px-3 py-1.5 text-xs font-bold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 rounded-lg transition-all"
+                                                                >
+                                                                    Hapus
+                                                                </button>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="p-16 text-center">
+                                <div className="h-16 w-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                    <svg className="h-8 w-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+                                </div>
+                                <p className="text-slate-400 font-semibold">Data produk tidak ditemukan</p>
+                                <p className="text-slate-300 text-sm mt-1">Coba kata kunci pencarian lain atau tambah produk baru.</p>
+                            </div>
+                        )}
+                    </div>
+                ) : (
+                    /* Cashier view - single table */
+                    <div className="overflow-x-auto rounded-2xl border border-slate-100">
+                        <table className="w-full text-left border-collapse min-w-[640px]">
+                            <thead>
+                                <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                    <th className="px-4 py-3.5 rounded-tl-2xl font-semibold">Nama Produk & Harga</th>
+                                    <th className="px-4 py-3.5 font-semibold">Kategori</th>
+                                    <th className="px-4 py-3.5 font-semibold">Stok</th>
+                                    <th className="px-4 py-3.5 font-semibold">Status</th>
+                                    <th className="px-4 py-3.5 rounded-tr-2xl font-semibold text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50 text-sm">
+                                {products.data.length > 0 ? (
+                                    products.data.map((product) => (
+                                        <tr key={product.id} className="hover:bg-slate-50/80 transition-colors group">
+                                            <td className="px-4 py-3">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="h-11 w-11 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                                                        {product.image ? (
+                                                            <img src={`/storage/${product.image}`} alt={product.name} className="h-full w-full object-cover" />
+                                                        ) : (
+                                                            <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                                                        )}
+                                                    </div>
+                                                    <div>
+                                                        <div className="font-bold text-slate-800">{product.name}</div>
+                                                        <div className="text-xs text-slate-400 font-mono mt-0.5">{product.barcode || 'Tanpa Barcode'}</div>
+                                                        <div className="text-sm font-bold text-indigo-600 mt-1">{formatRupiah(product.price)}</div>
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full text-xs font-semibold">
+                                                    {product.category?.name || 'Umum'}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <div className="flex items-center gap-2">
+                                                    <span className={`px-2.5 py-1 rounded-lg text-xs font-black ${
+                                                        product.stock <= 0
+                                                            ? 'bg-rose-100 text-rose-700'
+                                                            : product.stock <= 5
+                                                            ? 'bg-amber-100 text-amber-700'
+                                                            : 'bg-emerald-50 text-emerald-600'
+                                                    }`}>
+                                                        {product.stock} {product.unit}
+                                                    </span>
+                                                    {product.stock <= 5 && product.stock > 0 && (
+                                                        <span className="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded-md font-bold">MENIPIS</span>
+                                                    )}
+                                                    {product.stock <= 0 && (
+                                                        <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-md font-bold">HABIS</span>
                                                     )}
                                                 </div>
-                                                <div>
-                                                    <div className="font-bold text-slate-800">{product.name}</div>
-                                                    <div className="text-xs text-slate-400 font-mono mt-0.5">{product.barcode || 'Tanpa Barcode'}</div>
-                                                    <div className="text-sm font-bold text-indigo-600 mt-1">{formatRupiah(product.price)}</div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <div className="flex items-center gap-2">
+                                                    <span className={`h-2 w-2 rounded-full ${product.is_active ? 'bg-emerald-500' : 'bg-rose-400'}`}></span>
+                                                    <span className="text-xs text-slate-600 font-medium">{product.is_active ? 'Aktif' : 'Nonaktif'}</span>
                                                 </div>
+                                            </td>
+                                            <td className="px-4 py-3 text-right">
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <Link
+                                                        href={route('products.edit', product.id)}
+                                                        className="px-3 py-1.5 text-xs font-bold text-indigo-600 hover:text-white bg-indigo-50 hover:bg-indigo-600 rounded-lg transition-all"
+                                                    >
+                                                        Edit
+                                                    </Link>
+                                                    <button
+                                                        onClick={() => confirmDelete(product)}
+                                                        className="px-3 py-1.5 text-xs font-bold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 rounded-lg transition-all"
+                                                    >
+                                                        Hapus
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan="5" className="px-4 py-16 text-center">
+                                            <div className="h-16 w-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                                <svg className="h-8 w-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
                                             </div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span className="bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full text-xs font-semibold">
-                                                {product.category?.name || 'Umum'}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-2">
-                                                <span className={`px-2.5 py-1 rounded-lg text-xs font-black ${
-                                                    product.stock <= 0
-                                                        ? 'bg-rose-100 text-rose-700'
-                                                        : product.stock <= 5
-                                                        ? 'bg-amber-100 text-amber-700'
-                                                        : 'bg-emerald-50 text-emerald-600'
-                                                }`}>
-                                                    {product.stock} {product.unit}
-                                                </span>
-                                                {product.stock <= 5 && product.stock > 0 && (
-                                                    <span className="text-[10px] bg-amber-500 text-white px-1.5 py-0.5 rounded-md font-bold">MENIPIS</span>
-                                                )}
-                                                {product.stock <= 0 && (
-                                                    <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-md font-bold">HABIS</span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-2">
-                                                <span className={`h-2 w-2 rounded-full ${product.is_active ? 'bg-emerald-500' : 'bg-rose-400'}`}></span>
-                                                <span className="text-xs text-slate-600 font-medium">{product.is_active ? 'Aktif' : 'Nonaktif'}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3 text-right">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Link
-                                                    href={route('products.edit', product.id)}
-                                                    className="px-3 py-1.5 text-xs font-bold text-indigo-600 hover:text-white bg-indigo-50 hover:bg-indigo-600 rounded-lg transition-all"
-                                                >
-                                                    Edit
-                                                </Link>
-                                                <button
-                                                    onClick={() => confirmDelete(product)}
-                                                    className="px-3 py-1.5 text-xs font-bold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 rounded-lg transition-all"
-                                                >
-                                                    Hapus
-                                                </button>
-                                            </div>
+                                            <p className="text-slate-400 font-semibold">Data produk tidak ditemukan</p>
+                                            <p className="text-slate-300 text-sm mt-1">Coba kata kunci pencarian lain atau tambah produk baru.</p>
                                         </td>
                                     </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan="5" className="px-4 py-16 text-center">
-                                        <div className="h-16 w-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                                            <svg className="h-8 w-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                                        </div>
-                                        <p className="text-slate-400 font-semibold">Data produk tidak ditemukan</p>
-                                        <p className="text-slate-300 text-sm mt-1">Coba kata kunci pencarian lain atau tambah produk baru.</p>
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
 
                 {/* Paginasi */}
                 {products.links.length > 3 && (
